@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SnippetShelf</title>
+<style>
+body{font:16px system-ui;background:#101827;color:#edf2ff;margin:0;padding:28px}main{max-width:850px;margin:auto}
+section,article{background:#1b2940;border:1px solid #34445f;border-radius:14px;padding:16px;margin:14px 0}
+input,textarea{box-sizing:border-box;width:100%;padding:11px;margin:6px 0 12px;border-radius:8px;border:1px solid #52627c;background:#0c1728;color:white}
+textarea{min-height:110px}button{padding:10px 14px;border:0;border-radius:8px;background:#9be7c4;font-weight:bold;cursor:pointer;margin:4px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1625;padding:12px;border-radius:8px}
+small{color:#b8c6dc}
+</style>
+<main><h1>📚 SnippetShelf</h1><p>Private, offline-first library for reusable notes and code snippets.</p>
+<section><h2>Add snippet</h2><form id="form">
+<label>Title<input id="title" maxlength="80" required></label>
+<label>Category<input id="category" maxlength="30" placeholder="JavaScript, notes, terminal..."></label>
+<label>Content<textarea id="content" maxlength="12000" required></textarea></label>
+<button>Save snippet</button></form><p id="status" aria-live="polite"></p></section>
+<section><input id="search" placeholder="Search saved snippets..." aria-label="Search snippets">
+<button id="export">Export backup</button><button id="import">Import backup</button><input hidden type="file" id="file" accept=".json,application/json"><small id="count"></small></section>
+<div id="list"></div></main>
+<script>
+const $=id=>document.getElementById(id),key="snippetshelf.v1";let items=[];
+try{const x=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(x))items=x}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(items));$("status").textContent="Saved in this browser."}catch{$("status").textContent="Browser storage unavailable."}}
+function render(){let q=$("search").value.toLowerCase(),found=items.filter(x=>(x.title+" "+x.category+" "+x.content).toLowerCase().includes(q));$("count").textContent=found.length+" shown / "+items.length+" saved";$("list").replaceChildren();if(!found.length){$("list").textContent="No snippets found.";return}for(const x of found){let card=document.createElement("article"),h=document.createElement("h3"),tag=document.createElement("small"),pre=document.createElement("pre"),copy=document.createElement("button"),del=document.createElement("button");h.textContent=x.title;tag.textContent=x.category||"Unsorted";pre.textContent=x.content;copy.textContent="Copy";copy.onclick=async()=>{try{await navigator.clipboard.writeText(x.content);$("status").textContent="Copied."}catch{$("status").textContent="Clipboard unavailable."}};del.textContent="Delete";del.onclick=()=>{if(confirm("Delete this snippet?")){items=items.filter(y=>y.id!==x.id);save();render()}};card.append(h,tag,pre,copy,del);$("list").append(card)}}
+$("form").onsubmit=e=>{e.preventDefault();items.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title:$("title").value.trim(),category:$("category").value.trim(),content:$("content").value.trim()});save();e.target.reset();render()};
+$("search").oninput=render;
+$("export").onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="snippetshelf-backup.json";a.click();URL.revokeObjectURL(u)};
+$("import").onclick=()=>$("file").click();
+$("file").onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x)||!x.every(y=>y&&typeof y.title==="string"&&typeof y.content==="string"))throw Error("Invalid backup");let ids=new Set(items.map(y=>y.id));items=[...x.filter(y=>!ids.has(y.id)).map(y=>({id:y.id||String(Date.now()+Math.random()),title:y.title,category:y.category||"",content:y.content})),...items];save();render();$("status").textContent="Backup imported."}catch(err){$("status").textContent="Import failed: "+err.message}e.target.value=""};
+render();
+</script></html>
